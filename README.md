@@ -1,10 +1,14 @@
-# omni
+# yore
 
-An always-on local observer for a Linux desktop: a tiered poller that watches the
-machine, a rules engine, a query CLI, and a TUI log viewer, with no resident LLM.
+An always-on local observer for a Linux desktop: a tiered poller, a rules engine, a
+query CLI, and a TUI log viewer, with no resident LLM.
+
+The name is the concept. An observer that records every event builds a history, and
+yore is the word for a time long past. Each event becomes part of that past, and yore
+keeps it.
 
 Your desktop knows a lot it never tells you: which services failed, which windows are
-open, what the battery is doing, what the last notification said. omni watches all of
+open, what the battery is doing, what the last notification said. yore watches all of
 it on three clock tiers and writes one append-only event log. Everything else, the
 menu, the TUI, the voice summary in [yana](https://github.com/0yuv/yana), reads that
 log. No model runs in the loop, so it costs nothing when idle and never hallucinates
@@ -24,23 +28,23 @@ about events that matter.
 ## Pieces
 
 ```
-omni-watch.py        tiered poller, runs as the omni-watch user service, appends JSONL
-omni                 CLI: ask, log, tail, status
-omni-menu.sh         wofi menu (status, recent events, viewer, ask, mic toggle)
-omni-log-tui/        textual log viewer (nix develop, python main.py)
+yore-watch.py        tiered poller, runs as the yore-watch user service, appends JSONL
+yore                 CLI: ask, log, tail, status
+yore-menu.sh         wofi menu (status, recent events, viewer, ask, mic toggle)
+yore-log-tui/        textual log viewer (nix develop, python main.py)
 ```
 
-The event log is `~/.local/share/omni/events.jsonl`, one JSON record per line:
+The event log is `~/.local/share/yore/events.jsonl`, one JSON record per line:
 `{ts, source, type, summary, details, meta}`.
 
 ## Use it
 
 ```bash
-./omni status
-./omni ask "system status"
-./omni tail 40
-./omni log
-python3 omni-watch.py        # run the poller in the foreground
+./yore status
+./yore ask "system status"
+./yore tail 40
+./yore log
+python3 yore-watch.py        # run the poller in the foreground
 ```
 
 ## Related work

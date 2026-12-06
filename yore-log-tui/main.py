@@ -1,4 +1,4 @@
-"""omni-log-tui — human-readable viewer for ~/.local/share/omni/events.jsonl.
+"""yore-log-tui — human-readable viewer for ~/.local/share/yore/events.jsonl.
 
 Run: nix develop, then python main.py. q quits, / filters, f cycles source filter.
 """
@@ -9,7 +9,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal
 from textual.widgets import Footer, Header, Input, RichLog, Static
 
-LOG = os.path.expanduser("~/.local/share/omni/events.jsonl")
+LOG = os.path.expanduser("~/.local/share/yore/events.jsonl")
 
 
 def load():
@@ -27,7 +27,7 @@ def load():
     return out
 
 
-class OmniLogTUI(App):
+class YoreLogTUI(App):
     CSS = """
     #list { width: 60%; border-right: solid #333333; }
     #detail { width: 40%; padding: 1 2; }
@@ -79,4 +79,4 @@ class OmniLogTUI(App):
 
 
 if __name__ == "__main__":
-    OmniLogTUI().run()
+    YoreLogTUI().run()

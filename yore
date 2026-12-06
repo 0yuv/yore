@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-LOG = os.path.expanduser("~/.local/share/omni/events.jsonl")
+LOG = os.path.expanduser("~/.local/share/yore/events.jsonl")
 
 
 def events(n=200):
@@ -36,7 +36,7 @@ def cmd_tail(n=20):
 
 
 def cmd_log(text):
-    from omni_watch_helper import emit_standalone
+    from yore_watch_helper import emit_standalone
     emit_standalone("manual", "note", text)
 
 
