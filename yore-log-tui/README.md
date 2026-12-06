@@ -1,6 +1,6 @@
-# omni-log-tui
+# yore-log-tui
 
-Textual viewer for the omni event log.
+Textual viewer for the yore event log.
 
 ## Run
 

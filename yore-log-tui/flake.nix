@@ -1,5 +1,5 @@
 {
-  description = "omni-log-tui — viewer for the omniscient agent log";
+  description = "yore-log-tui — viewer for the yore observer log";
 
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 

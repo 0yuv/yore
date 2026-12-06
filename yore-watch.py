@@ -5,7 +5,7 @@ import os
 import subprocess
 import time
 
-LOG_DIR = os.path.expanduser("~/.local/share/omni")
+LOG_DIR = os.path.expanduser("~/.local/share/yore")
 LOG = os.path.join(LOG_DIR, "events.jsonl")
 
 FAST = 5

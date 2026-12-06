@@ -4,7 +4,7 @@ import os
 
 
 def emit_standalone(source, type_, summary, details=None, meta=None):
-    log_dir = os.path.expanduser("~/.local/share/omni")
+    log_dir = os.path.expanduser("~/.local/share/yore")
     os.makedirs(log_dir, exist_ok=True)
     rec = {
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),

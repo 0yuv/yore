@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""omni-dash — simple status dashboard for the omni observer.
+"""yore-dash — simple status dashboard for the yore observer.
 
 Stdlib only. Serves a server-rendered page with meta refresh.
 Shows: service states, live system snapshot, recent events with
-source filter. Proof that omni is always active.
+source filter. Proof that yore is always active.
 """
 import html
 import json
@@ -14,10 +14,10 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 PORT = 8899
-LOG = os.path.expanduser("~/.local/share/omni/events.jsonl")
+LOG = os.path.expanduser("~/.local/share/yore/events.jsonl")
 
 SERVICES = [
-    "omni-watch.service",
+    "yore-watch.service",
     "notif-listener.service",
     "waybar-top.service",
     "waybar-bottom.service",
@@ -119,8 +119,8 @@ a{color:#888}.filters{margin:8px 0}.filters a{margin-right:10px}
 PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="refresh" content="5">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>omni dashboard</title><style>{css}</style></head><body>
-<h1>omni — alive {alive} · {n} events</h1>
+<title>yore dashboard</title><style>{css}</style></head><body>
+<h1>yore — alive {alive} · {n} events</h1>
 <h2>services</h2>
 <table><tr><th>service</th><th>state</th></tr>{svcs}</table>
 <h2>now</h2>
@@ -128,8 +128,8 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8">
 <h2>recent events</h2>
 <div class="filters"><a href="/">all</a>{filters}</div>
 <div>{events}</div>
-<div class="foot">omni-watch tiered poller · refreshes every 5s ·
-log at ~/.local/share/omni/events.jsonl</div>
+<div class="foot">yore-watch tiered poller · refreshes every 5s ·
+log at ~/.local/share/yore/events.jsonl</div>
 </body></html>"""
 
 
@@ -181,7 +181,7 @@ def render(source_filter=""):
     if not ev_html:
         ev_html = '<div class="ev">no events yet</div>'
 
-    alive = "yes" if service_state("omni-watch.service") == "active" else "NO"
+    alive = "yes" if service_state("yore-watch.service") == "active" else "NO"
     return PAGE.format(css=CSS, alive=alive, n=len(evs), svcs=svc_rows,
                        now=now_rows, filters=filt, events=ev_html)
 
@@ -204,7 +204,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else PORT
     srv = HTTPServer(("127.0.0.1", port), Handler)
-    print(f"omni-dash on 127.0.0.1:{port}", flush=True)
+    print(f"yore-dash on 127.0.0.1:{port}", flush=True)
     srv.serve_forever()
 
 
