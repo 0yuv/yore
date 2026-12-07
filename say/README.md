@@ -1,7 +1,7 @@
 # say
 
 On-demand local TTS. Kokoro-82M int8, `af_heart` female voice.
-No daemon — loads model, synths, plays, exits.
+No daemon: loads model, synths, plays, exits.
 
 ## Usage
 
@@ -14,10 +14,10 @@ Installed via Home Manager as `~/bin/say`:
 
 ## Layout
 
-- `say.py` — synth logic (lives here in dev)
-- `~/.local/share/kokoro/` — model (`kokoro-v1.0.int8.onnx`, 109M),
+- `say.py`: synth logic (lives here in dev)
+- `~/.local/share/kokoro/`: model (`kokoro-v1.0.int8.onnx`, 109M),
   voices (`voices-v1.0.bin`, 27M), uv venv
-- `~/.config/home-manager/scripts/say.sh` — thin wrapper (source of truth,
+- `~/.config/home-manager/scripts/say.sh`: thin wrapper (source of truth,
   deployed to `~/bin/say` via `home.file`)
 
 ## Cost
