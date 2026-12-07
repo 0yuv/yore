@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to yore. Format follows Keep a Changelog; versions use semver.
+
+## [Unreleased]
+
+## [0.4.0] - 2026-12-07
+
+### Added
+- `yore tui`: a full-screen Textual app with six screens (Now, Voice, Log, Hands,
+  Services, Settings), keyboard-first (`1`-`6`, `q`, `r`). Replaces the separate
+  log viewer, which is absorbed into the Log screen.
+- `yorelib`: a pure, stdlib-only data layer so the app's logic is unit-testable without
+  Textual installed.
+- Test suite: `pytest` over `yorelib` (event parsing, filtering, voice state, alerts,
+  hands sessions, time formatting) plus headless TUI tests that mount and switch every
+  screen and guard the snapshot formatting.
+- Packaging: a root `flake.nix` (`nix run` launches the TUI), a `Makefile`
+  (`test`, `lint`, `run`, `install`, `dev`), and `pyproject.toml`.
+
+### Changed
+- The bar presence is now a launcher, not the program: the Waybar module opens the app.
+- `yore` gained the `tui` verb.
+
+### Fixed
+- Rich markup was collapsing the space after a styled span, gluing words together in
+  several panes; all status lines now render with correct spacing, with a test guarding
+  it.
+
+## [0.3.0] - 2026-12-07
+
+### Changed
+- One banner. `overseer/` became `voice/` (`yore-voice`, `voiced.py`,
+  `yore-voice-preview`), `say/` became `speech/` (`yore-say`), and `cctask` became
+  `hands/yore-hands`. Every old brand string, directory name, and cross-directory state
+  path is gone. State lives under `~/.local/share/yore/{voice,hands}`; the key path is
+  `~/.config/yore/`.
+- The README is the product page.
+
+### Added
+- `yore-voice toggle`: one command to mute or unmute alerts; also a menu entry, a
+  Waybar right-click, and a tooltip hint. Mute persists across restarts.
+
+## [0.2.0]
+
+### Changed
+- Consolidated the four layers (senses, voice, speech, hands) under one repository.
+
+## [0.1.0]
+
+### Added
+- Initial observer: tiered poller, append-only event log, query CLI, dashboard.

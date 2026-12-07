@@ -1,8 +1,9 @@
 # yore
 
-A local stack for a Linux desktop. It senses what the machine is doing, keeps an
-append-only record of it, speaks, and can drive a coding agent headlessly. No cloud in
-the loop, no daemon holding a model in memory when idle.
+A local stack for a Linux desktop, with one interface for all of it. It senses what the
+machine is doing, keeps an append-only record, speaks, and can drive a coding agent
+headlessly. `yore tui` opens the app: six screens over everything, keyboard-first. No
+cloud in the loop, no daemon holding a model in memory when idle.
 
 The name is the concept. An observer records events and builds a history; yore is the
 word for a time long past. Each event becomes part of that past, and yore keeps it.
@@ -14,7 +15,7 @@ layers, one repo:
 
 | Layer | Directory | Commands | Role |
 |---|---|---|---|
-| senses | root | `yore-watch`, `yore`, `yore-menu`, `yore-dash`, `yore-tui` | tiered poller, event log, query CLI, dashboard, TUI |
+| senses | root | `yore` (incl. `yore tui`), `yore-watch`, `yore-menu`, `yore-dash` | tiered poller, event log, the TUI app, query CLI, dashboard |
 | voice | `voice/` | `yore-voice`, `yore-voice-preview` | announces when an agent session finishes, speaks a short summary |
 | speech | `speech/` | `yore-say` | local TTS (Kokoro-82M int8), ducks music, plays, exits |
 | hands | `hands/` | `yore-hands` | one headless Command Code session per project, runs one task |
@@ -22,6 +23,23 @@ layers, one repo:
 The observer has no resident model, so it costs nothing when idle and never
 hallucinates system state. The voice layer calls a model only when a session finishes,
 and sends only the final assistant message.
+
+## The app
+
+`yore tui` (or `yore-tui`). A full-screen terminal app, six screens, keys `1`-`6`
+switch, `q` quits, `r` refreshes:
+
+| Screen | What it is for |
+|---|---|
+| Now | live event tail, battery/wifi/focus snapshot, active agent sessions, alerts state |
+| Voice | pending summaries (replay/dismiss), history, alerts toggle, mode |
+| Log | filterable event browser: text search, cycle source, thousands of events |
+| Hands | start a headless task in a project, recent sessions, resume |
+| Services | toggle the poller, restart the voice layer, toggle alerts |
+| Settings | live config, paths, keybind legend |
+
+It is built on Textual, so it runs anywhere a terminal runs and screenshots itself
+(`make run`, then `ctrl+p` for the command palette and screenshot commands).
 
 ## Install
 
@@ -42,6 +60,10 @@ checkout, and two are systemd user services.
 Symlinking into a live checkout (rather than copying) means edits apply on the next run
 without a rebuild. Declare the symlinks and services in your Home Manager config, then
 `home-manager switch`. The out-of-store symlink form keeps the repo editable in place.
+
+Without Home Manager: `make install` symlinks everything into `~/bin` on any Linux. The
+TUI needs Python 3.11+ with Textual: `nix develop` (or `pip install textual`) then
+`make run`. `nix run` also launches it from the flake.
 
 ## Use it
 
@@ -81,7 +103,7 @@ yore-watch.py        tiered poller; the yore-watch user service appends JSONL
 yore                 CLI: ask, log, tail, status
 yore-menu.sh         wofi menu
 yore-dash.py         small local web dashboard over the same log
-yore-tui             textual log viewer (yore-log-tui/)
+yore-tui.py          the TUI app (yore tui). absorbs the old log viewer
 yore_watch_helper.py the shared append used by the CLI and the voice layer
 ```
 
