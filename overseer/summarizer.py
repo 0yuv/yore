@@ -1,0 +1,87 @@
+"""herald summarizer: turn a finished agent response into a short spoken brief."""
+import json
+import os
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+DIR = Path(os.path.realpath(__file__)).parent
+CONFIG_F = DIR / "config.json"
+KEY_F = HOME / ".config/overseer/openrouter.key"
+ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
+DEFAULT_MODEL = "google/gemma-4-31b-it:free"
+MAX_INPUT_CHARS = 8000
+
+SYSTEM = (
+    "You are Herald, a spoken status briefer for a developer's AI coding agents. "
+    "You receive the final response an agent produced after working on a task. "
+    "Say what was actually done and what the human should do next, in plain spoken English. "
+    "Rules: no markdown, no code blocks, no bullet points, no headings, no file paths unless essential. "
+    "Write 2 to 4 short sentences, under 90 words. "
+    "Start with the outcome, not 'the agent' or 'the assistant'. Be concrete. "
+    "If there are decisions or approvals the human needs to make, name them last."
+)
+
+
+def _config():
+    try:
+        with open(CONFIG_F) as f:
+            cfg = json.load(f)
+            return cfg if isinstance(cfg, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _api_key():
+    env = os.environ.get("OPENROUTER_API_KEY")
+    if env:
+        return env.strip()
+    try:
+        return KEY_F.read_text().strip()
+    except OSError:
+        return ""
+
+
+def summarize(text, project=""):
+    text = (text or "").strip()
+    if not text:
+        raise ValueError("no assistant text to summarize")
+    key = _api_key()
+    if not key:
+        raise RuntimeError(f"missing OpenRouter key at {KEY_F}")
+    cfg = _config()
+    model = cfg.get("openrouter_model") or DEFAULT_MODEL
+    user = f"Project: {project}\n\nAgent's final response:\n\n{text[:MAX_INPUT_CHARS]}"
+    body = json.dumps({
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM},
+            {"role": "user", "content": user},
+        ],
+        "temperature": 0.3,
+        "max_tokens": 220,
+    }).encode()
+    req = urllib.request.Request(
+        ENDPOINT, data=body, method="POST",
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://localhost/overseer",
+            "X-Title": "overseer-herald",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:300]
+        raise RuntimeError(f"OpenRouter HTTP {exc.code}: {detail}") from exc
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError(f"OpenRouter returned no choices: {json.dumps(data)[:300]}")
+    content = (choices[0].get("message") or {}).get("content") or ""
+    content = content.strip()
+    if not content:
+        raise RuntimeError("OpenRouter returned an empty summary")
+    return content

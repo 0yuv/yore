@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# cctask — run a task on Command Code headlessly, persisting one session per
+# project directory. Designed to be called by an orchestrating agent (yana /
+# Hermes) over WhatsApp, but works standalone.
+set -euo pipefail
+
+# Hermes's systemd user service may not inherit shell PATH additions.
+export PATH="$HOME/.npm-global/bin:$HOME/.nix-profile/bin:$HOME/bin:$PATH"
+
+usage() {
+  cat >&2 <<'EOF'
+Usage: cctask [--new] [--dir PATH] [--model M] [--effort E] "task text"
+
+Runs `cmd -p --yolo --output-format json --verbose` in PATH (default: cwd).
+Reuses the last Command Code session for that directory unless --new.
+Prints the final assistant text. The session id is kept in
+~/.local/share/cctask/<slug>.session so follow-ups keep context.
+EOF
+}
+
+new=0
+dir=""
+model=""
+effort=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --new) new=1; shift ;;
+    --dir) dir="${2:?--dir needs a path}"; shift 2 ;;
+    --model) model="${2:?--model needs a value}"; shift 2 ;;
+    --effort) effort="${2:?--effort needs a value}"; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    --) shift; break ;;
+    -*) echo "cctask: unknown option: $1" >&2; usage; exit 2 ;;
+    *) break ;;
+  esac
+done
+
+task="$*"
+if [ -z "$task" ]; then
+  if [ -t 0 ]; then usage; exit 2; fi
+  task="$(cat)"
+fi
+[ -n "$task" ] || { echo "cctask: empty task" >&2; exit 2; }
+
+target="${dir:-$PWD}"
+target="$(cd "$target" && pwd)"
+
+slug="$(printf '%s' "$target" | sed 's|^/||; s|[^A-Za-z0-9._-]|_|g')"
+state_dir="${XDG_DATA_HOME:-$HOME/.local/share}/cctask"
+mkdir -p "$state_dir"
+session_file="$state_dir/$slug.session"
+stderr_file="$state_dir/$slug.stderr"
+
+CMD_BIN="$(command -v cmd || true)"
+[ -n "$CMD_BIN" ] || { echo "cctask: cmd not found (is Command Code installed?)" >&2; exit 127; }
+JQ_BIN="$(command -v jq || true)"
+[ -n "$JQ_BIN" ] || { echo "cctask: jq not found" >&2; exit 127; }
+
+args=(-p "$task" --yolo --output-format json --verbose)
+if [ "$new" = 0 ] && [ -s "$session_file" ]; then
+  sid="$(cat "$session_file")"
+  [ -n "$sid" ] && args+=(--resume "$sid")
+fi
+[ -n "$model" ] && args+=(--model "$model")
+[ -n "$effort" ] && args+=(--effort "$effort")
+
+cd "$target"
+set +e
+out="$("$CMD_BIN" "${args[@]}" 2>"$stderr_file")"
+code=$?
+set -e
+
+result="$(printf '%s\n' "$out" | "$JQ_BIN" -c 'select(.type == "result")' | tail -n 1)"
+if [ -z "$result" ]; then
+  echo "cctask: command code produced no result frame (exit $code)" >&2
+  tail -n 20 "$stderr_file" >&2 || true
+  exit "$code"
+fi
+
+sid="$(printf '%s' "$result" | "$JQ_BIN" -r '.sessionId // empty')"
+[ -n "$sid" ] && printf '%s' "$sid" > "$session_file"
+
+final="$(printf '%s' "$result" | "$JQ_BIN" -r '.finalText // empty')"
+printf '%s\n' "$final"
+
+subtype="$(printf '%s' "$result" | "$JQ_BIN" -r '.subtype // "unknown"')"
+if [ "$subtype" != "success" ] && [ "$code" = 0 ]; then
+  echo "cctask: result subtype was '$subtype'" >&2
+fi
+exit "$code"

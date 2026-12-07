@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""overseer CLI — the herald's command surface."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+DIR = Path(os.path.realpath(__file__)).parent
+if str(DIR) not in sys.path:
+    sys.path.insert(0, str(DIR))
+
+import overseerd as od
+
+
+def cmd_status():
+    state = od.load_state()
+    print(od.status_text(state))
+    pending = state.get("pending") or []
+    for p in pending:
+        first = od.excerpt(p.get("text") or "", max_sentences=1, cap=160)
+        print(f"  [{p.get('id')}] {p.get('ts', '')[11:16]} {p.get('project', '?')}: {first}")
+    working = [s for s in (state.get("sessions") or {}).values() if s.get("active")]
+    for s in working:
+        print(f"  working: {s.get('project', '?')} ({s.get('cwd', '')})")
+
+
+def cmd_menu():
+    state = od.load_state()
+    pending = state.get("pending") or []
+    opts = []
+    if pending:
+        latest = pending[-1]
+        opts.append(f"summarize latest ({latest.get('project', '?')})")
+        opts.append(f"dismiss latest ({latest.get('project', '?')})")
+    opts.append("status")
+    opts.append("read last summary")
+    opts.append("unmute" if state.get("muted") else "mute")
+    try:
+        res = subprocess.run(
+            ["wofi", "--dmenu", "-p", "herald"],
+            input="\n".join(opts), capture_output=True, text=True, timeout=120,
+        )
+    except Exception:
+        return
+    choice = (res.stdout or "").strip()
+    if not choice:
+        return
+    if choice.startswith("summarize"):
+        od.send_ctl({"action": "summarize", "target": "latest"})
+    elif choice.startswith("dismiss"):
+        od.send_ctl({"action": "dismiss", "target": "latest"})
+    elif choice == "status":
+        me = str(Path(os.path.realpath(__file__)))
+        subprocess.run(["foot", "-e", "bash", "-c", f"{me} status; read -n1"], check=False)
+    elif choice == "read last summary":
+        od.send_ctl({"action": "voice", "text": "say that again"})
+    elif choice == "mute":
+        od.send_ctl({"action": "mute"})
+    elif choice == "unmute":
+        od.send_ctl({"action": "unmute"})
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: overseer <daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu|pending-count|say> [...]")
+        sys.exit(1)
+    cmd = sys.argv[1]
+    args = sys.argv[2:]
+    od.STATE_DIR.mkdir(parents=True, exist_ok=True)
+    if cmd == "daemon":
+        od.run_daemon()
+    elif cmd == "hook":
+        od.cmd_hook()
+    elif cmd == "status":
+        cmd_status()
+    elif cmd == "summarize":
+        od.send_ctl({"action": "summarize", "target": args[0] if args else "latest"})
+    elif cmd == "dismiss":
+        od.send_ctl({"action": "dismiss", "target": args[0] if args else "latest"})
+    elif cmd == "mute":
+        od.send_ctl({"action": "mute"})
+    elif cmd == "unmute":
+        od.send_ctl({"action": "unmute"})
+    elif cmd == "voice":
+        text = " ".join(args).strip()
+        if text:
+            od.send_ctl({"action": "voice", "text": text})
+    elif cmd == "menu":
+        cmd_menu()
+    elif cmd == "pending-count":
+        print(len(od.load_state().get("pending") or []))
+    elif cmd == "say":
+        od.send_ctl({"action": "voice", "text": " ".join(args)})
+    else:
+        print(f"unknown: {cmd}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
