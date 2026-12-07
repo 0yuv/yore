@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cctask — run a task on Command Code headlessly, persisting one session per
+# yore-hands — run a task on Command Code headlessly, persisting one session per
 # project directory. Designed to be called by an orchestrating agent (yana /
 # Hermes) over WhatsApp, but works standalone.
 set -euo pipefail
@@ -9,12 +9,12 @@ export PATH="$HOME/.npm-global/bin:$HOME/.nix-profile/bin:$HOME/bin:$PATH"
 
 usage() {
   cat >&2 <<'EOF'
-Usage: cctask [--new] [--dir PATH] [--model M] [--effort E] "task text"
+Usage: yore-hands [--new] [--dir PATH] [--model M] [--effort E] "task text"
 
 Runs `cmd -p --yolo --output-format json --verbose` in PATH (default: cwd).
 Reuses the last Command Code session for that directory unless --new.
 Prints the final assistant text. The session id is kept in
-~/.local/share/cctask/<slug>.session so follow-ups keep context.
+~/.local/share/yore/hands/<slug>.session so follow-ups keep context.
 EOF
 }
 
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
     --effort) effort="${2:?--effort needs a value}"; shift 2 ;;
     -h|--help) usage; exit 0 ;;
     --) shift; break ;;
-    -*) echo "cctask: unknown option: $1" >&2; usage; exit 2 ;;
+    -*) echo "yore-hands: unknown option: $1" >&2; usage; exit 2 ;;
     *) break ;;
   esac
 done
@@ -40,21 +40,21 @@ if [ -z "$task" ]; then
   if [ -t 0 ]; then usage; exit 2; fi
   task="$(cat)"
 fi
-[ -n "$task" ] || { echo "cctask: empty task" >&2; exit 2; }
+[ -n "$task" ] || { echo "yore-hands: empty task" >&2; exit 2; }
 
 target="${dir:-$PWD}"
 target="$(cd "$target" && pwd)"
 
 slug="$(printf '%s' "$target" | sed 's|^/||; s|[^A-Za-z0-9._-]|_|g')"
-state_dir="${XDG_DATA_HOME:-$HOME/.local/share}/cctask"
+state_dir="${XDG_DATA_HOME:-$HOME/.local/share}/yore/hands"
 mkdir -p "$state_dir"
 session_file="$state_dir/$slug.session"
 stderr_file="$state_dir/$slug.stderr"
 
 CMD_BIN="$(command -v cmd || true)"
-[ -n "$CMD_BIN" ] || { echo "cctask: cmd not found (is Command Code installed?)" >&2; exit 127; }
+[ -n "$CMD_BIN" ] || { echo "yore-hands: cmd not found (is Command Code installed?)" >&2; exit 127; }
 JQ_BIN="$(command -v jq || true)"
-[ -n "$JQ_BIN" ] || { echo "cctask: jq not found" >&2; exit 127; }
+[ -n "$JQ_BIN" ] || { echo "yore-hands: jq not found" >&2; exit 127; }
 
 args=(-p "$task" --yolo --output-format json --verbose)
 if [ "$new" = 0 ] && [ -s "$session_file" ]; then
@@ -72,7 +72,7 @@ set -e
 
 result="$(printf '%s\n' "$out" | "$JQ_BIN" -c 'select(.type == "result")' | tail -n 1)"
 if [ -z "$result" ]; then
-  echo "cctask: command code produced no result frame (exit $code)" >&2
+  echo "yore-hands: command code produced no result frame (exit $code)" >&2
   tail -n 20 "$stderr_file" >&2 || true
   exit "$code"
 fi
@@ -85,6 +85,6 @@ printf '%s\n' "$final"
 
 subtype="$(printf '%s' "$result" | "$JQ_BIN" -r '.subtype // "unknown"')"
 if [ "$subtype" != "success" ] && [ "$code" = 0 ]; then
-  echo "cctask: result subtype was '$subtype'" >&2
+  echo "yore-hands: result subtype was '$subtype'" >&2
 fi
 exit "$code"

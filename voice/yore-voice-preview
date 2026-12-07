@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""overseer-preview: waybar JSON for custom/overseer."""
+"""yore-voice-preview: waybar JSON for custom/yore-voice."""
 import json
 import os
 from pathlib import Path
 
-BAR = Path.home() / ".local/share/overseer/bar.json"
+BAR = Path.home() / ".local/share/yore/voice/bar.json"
 try:
     with open(BAR) as f:
         payload = json.load(f)
     if not isinstance(payload, dict):
         raise ValueError
 except (OSError, ValueError):
-    payload = {"text": "herald", "tooltip": "overseer daemon not running", "class": "idle"}
+    payload = {"text": "voice", "tooltip": "yore voice daemon not running", "class": "idle"}
 
 if not payload.get("text"):
-    payload["text"] = "herald"
+    payload["text"] = "voice"
 print(json.dumps(payload))
