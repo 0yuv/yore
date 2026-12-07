@@ -72,6 +72,9 @@ yore status                  # recent events, one line each
 yore tail 40                 # raw event tail
 yore ask "system status"     # answer a question from the log
 yore log "a note"            # append a manual event
+yore logging off             # master switch: stop storing any events
+yore logging clear           # truncate the event log
+yore logging status          # on/off + log size
 
 yore-watch                   # run the poller in the foreground
 yore-menu                    # wofi menu: status, events, viewer, ask, mic

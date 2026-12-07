@@ -7,6 +7,12 @@ import time
 
 LOG_DIR = os.path.expanduser("~/.local/share/yore")
 LOG = os.path.join(LOG_DIR, "events.jsonl")
+# Global kill-switch: when this file exists, no events are written by any process.
+LOGGING_OFF = os.path.join(LOG_DIR, "logging-off")
+
+
+def logging_enabled():
+    return not os.path.exists(LOGGING_OFF)
 
 FAST = 5
 MEDIUM = 15
@@ -22,6 +28,8 @@ def run(*args, timeout=3):
 
 
 def emit(source, type_, summary, details=None, meta=None):
+    if not logging_enabled():
+        return
     os.makedirs(LOG_DIR, exist_ok=True)
     rec = {
         "ts": datetime.datetime.now(datetime.timezone.utc).isoformat(),

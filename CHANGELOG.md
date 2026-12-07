@@ -4,6 +4,12 @@ All notable changes to yore. Format follows Keep a Changelog; versions use semve
 
 ## [Unreleased]
 
+### Added
+- `yore logging on|off|clear|status`: a global kill-switch for event storage. When off,
+  a marker file (`~/.local/share/yore/logging-off`) makes both the poller and the voice
+  layer drop events silently, across processes and restarts. `clear` truncates the log
+  in place.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

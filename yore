@@ -41,6 +41,41 @@ def cmd_log(text):
     emit_standalone("manual", "note", text)
 
 
+def _log_dir():
+    return os.path.expanduser("~/.local/share/yore")
+
+
+def cmd_logging(action):
+    """Master switch for event storage: on | off | clear | status."""
+    d = _log_dir()
+    flag = os.path.join(d, "logging-off")
+    log = os.path.join(d, "events.jsonl")
+    if action == "off":
+        os.makedirs(d, exist_ok=True)
+        open(flag, "w").close()
+        print("event logging OFF (no events will be stored)")
+    elif action == "on":
+        try:
+            os.remove(flag)
+        except FileNotFoundError:
+            pass
+        print("event logging ON")
+    elif action == "clear":
+        # Truncate in place so any open append handle keeps working.
+        try:
+            open(log, "w").close()
+            print(f"cleared {log}")
+        except OSError as e:
+            print(f"could not clear {log}: {e}")
+    elif action == "status":
+        state = "OFF" if os.path.exists(flag) else "ON"
+        size = os.path.getsize(log) if os.path.exists(log) else 0
+        print(f"logging {state}   events.jsonl {size} bytes")
+    else:
+        print("usage: yore logging <on|off|clear|status>")
+        sys.exit(2)
+
+
 def cmd_ask(q):
     evs = events(200)
     ql = q.lower()
@@ -90,7 +125,7 @@ def cmd_tui():
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: yore <tui|ask|log|tail|status> [...]")
+        print("usage: yore <tui|ask|log|logging|tail|status> [...]")
         sys.exit(1)
     c = sys.argv[1]
     if c == "tui":
@@ -99,6 +134,8 @@ def main():
         cmd_ask(" ".join(sys.argv[2:]))
     elif c == "log":
         cmd_log(" ".join(sys.argv[2:]))
+    elif c == "logging":
+        cmd_logging(sys.argv[2] if len(sys.argv) > 2 else "status")
     elif c == "tail":
         n = int(sys.argv[2]) if len(sys.argv) > 2 else 20
         cmd_tail(n)
