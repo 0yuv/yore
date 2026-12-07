@@ -276,6 +276,7 @@ def bar_payload(state):
         tip.append("voice muted")
     if not tip:
         tip.append("no command code activity")
+    tip.append("right-click: toggle alerts")
     return {"text": text, "tooltip": "\n".join(tip), "class": cls}
 
 
@@ -430,6 +431,10 @@ def handle_ctl(state, speaker, a):
     elif kind == "unmute":
         state["muted"] = False
         speaker.put("line", "Listening.", force=True)
+    elif kind == "toggle_mute":
+        state["muted"] = not state.get("muted")
+        if not state["muted"]:
+            speaker.put("line", "Alerts on.", force=True)
     elif kind == "voice":
         intent = parse_intent(a.get("text", ""))
         if intent == "summarize":
