@@ -1,4 +1,4 @@
-"""herald summarizer: turn a finished agent response into a short spoken brief."""
+"""yore voice summarizer: turn a finished agent response into a short spoken brief."""
 import json
 import os
 import urllib.error
@@ -8,7 +8,7 @@ from pathlib import Path
 HOME = Path.home()
 DIR = Path(os.path.realpath(__file__)).parent
 CONFIG_F = DIR / "config.json"
-KEY_F = HOME / ".config/overseer/openrouter.key"
+KEY_F = HOME / ".config/yore/openrouter.key"
 # A second home for the key: the Hermes gateway env file, so one key serves both
 # the voice layer and the agent without duplication.
 HERMES_ENV = HOME / ".config/hermes/env"
@@ -17,7 +17,7 @@ DEFAULT_MODEL = "google/gemma-4-31b-it:free"
 MAX_INPUT_CHARS = 8000
 
 SYSTEM = (
-    "You are Herald, a spoken status briefer for a developer's AI coding agents. "
+    "You are yore, a spoken status briefer for a developer's AI coding agents. "
     "You receive the final response an agent produced after working on a task. "
     "Say what was actually done and what the human should do next, in plain spoken English. "
     "Rules: no markdown, no code blocks, no bullet points, no headings, no file paths unless essential. "
@@ -79,8 +79,8 @@ def summarize(text, project=""):
         headers={
             "Authorization": f"Bearer {key}",
             "Content-Type": "application/json",
-            "HTTP-Referer": "https://localhost/overseer",
-            "X-Title": "overseer-herald",
+            "HTTP-Referer": "https://localhost/yore",
+            "X-Title": "yore",
         },
     )
     try:

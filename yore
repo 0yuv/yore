@@ -36,6 +36,7 @@ def cmd_tail(n=20):
 
 
 def cmd_log(text):
+    sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
     from yore_watch_helper import emit_standalone
     emit_standalone("manual", "note", text)
 
@@ -83,7 +84,7 @@ def hour_ago():
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: omni <ask|log|tail|status> [...]")
+        print("usage: yore <ask|log|tail|status> [...]")
         sys.exit(1)
     c = sys.argv[1]
     if c == "ask":

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# yore-tui: open the textual log viewer. Resolves its own directory so it works
+# from any symlink, then runs the viewer inside its nix dev shell.
+set -euo pipefail
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+DIR="$(dirname "$SELF")/yore-log-tui"
+cd "$DIR"
+exec nix develop --command python main.py "$@"

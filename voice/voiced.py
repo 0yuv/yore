@@ -1,4 +1,4 @@
-"""herald core: event ingestion, state, speech queue, and status."""
+"""yore voice: event ingestion, state, speech queue, and status."""
 import fcntl
 import json
 import os
@@ -11,7 +11,7 @@ from pathlib import Path
 
 HOME = Path.home()
 DIR = Path(os.path.realpath(__file__)).parent
-STATE_DIR = HOME / ".local/share/overseer"
+STATE_DIR = HOME / ".local/share/yore/voice"
 INBOX = STATE_DIR / "inbox.jsonl"
 CTL = STATE_DIR / "ctl.jsonl"
 STATE_F = STATE_DIR / "state.json"
@@ -19,14 +19,14 @@ OFFSETS_F = STATE_DIR / "offsets.json"
 HISTORY = STATE_DIR / "history.jsonl"
 BAR = STATE_DIR / "bar.json"
 CONFIG_F = DIR / "config.json"
-YORE_DIR = HOME / "dev/yore"
+YORE_DIR = Path(os.path.realpath(__file__)).parent.parent  # repo root
 
 WAYBAR_SIGNAL = "RTMIN+7"
 
 
 def say_bin():
-    p = HOME / "bin/say"
-    return str(p) if p.exists() else (shutil.which("say") or "say")
+    p = HOME / "bin/yore-say"
+    return str(p) if p.exists() else (shutil.which("yore-say") or "say")
 
 
 def now_iso():
@@ -249,7 +249,7 @@ def emit_yore(type_, summary, details=None):
         if str(YORE_DIR) not in sys.path:
             sys.path.insert(0, str(YORE_DIR))
         from yore_watch_helper import emit_standalone
-        emit_standalone("overseer", type_, summary, details or {})
+        emit_standalone("voice", type_, summary, details or {})
     except Exception:
         pass
 
@@ -260,13 +260,13 @@ def bar_payload(state):
     working = [s for s in sessions.values() if s.get("active")]
     muted = state.get("muted")
     if muted:
-        text, cls = "herald ✕", "muted"
+        text, cls = "voice ✕", "muted"
     elif pending:
-        text, cls = f"herald {len(pending)}✓", "pending"
+        text, cls = f"voice {len(pending)}✓", "pending"
     elif working:
-        text, cls = "herald …", "working"
+        text, cls = "voice …", "working"
     else:
-        text, cls = "herald", "idle"
+        text, cls = "voice", "idle"
     tip = []
     for p in pending[-5:]:
         tip.append(f"pending: {p.get('project', '?')} ({p.get('ts', '')[11:16]})")
@@ -352,7 +352,7 @@ def do_summarize(state, speaker, target, announce_lead=True):
         summary = excerpt(text)
         if not summary:
             summary = f"The response in {project} is ready, but the summary service is unavailable."
-        print(f"overseer: summarize failed: {exc}", file=sys.stderr)
+        print(f"yore-voice: summarize failed: {exc}", file=sys.stderr)
     speaker.put("summary", summary)
     append_locked(HISTORY, {
         "ts": now_iso(), "project": project, "session_id": p.get("session_id"),
@@ -546,14 +546,14 @@ def run_daemon():
             try:
                 handle_event(state, speaker, ev)
             except Exception as exc:
-                print(f"overseer: event error: {exc}", file=sys.stderr)
+                print(f"yore-voice: event error: {exc}", file=sys.stderr)
         offsets["ctl"], cmds = read_new(CTL, offsets["ctl"])
         for a in cmds:
             changed = True
             try:
                 handle_ctl(state, speaker, a)
             except Exception as exc:
-                print(f"overseer: ctl error: {exc}", file=sys.stderr)
+                print(f"yore-voice: ctl error: {exc}", file=sys.stderr)
         if offsets != last_offsets:
             atomic_write_json(OFFSETS_F, offsets)
             last_offsets = dict(offsets)

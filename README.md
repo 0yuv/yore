@@ -1,29 +1,66 @@
 # yore
 
-The local stack for a Linux desktop: it senses, records, speaks, and can drive a
-coding agent, all in one place with no cloud in the loop.
+A local stack for a Linux desktop. It senses what the machine is doing, keeps an
+append-only record of it, speaks, and can drive a coding agent headlessly. No cloud in
+the loop, no daemon holding a model in memory when idle.
 
-The name is the concept. An observer that records every event builds a history, and
-yore is the word for a time long past. Each event becomes part of that past, and yore
-keeps it.
+The name is the concept. An observer records events and builds a history; yore is the
+word for a time long past. Each event becomes part of that past, and yore keeps it.
 
-Your desktop knows a lot it never tells you: which services failed, which windows are
-open, what the battery is doing, what the last notification said. yore watches all of
-it on three clock tiers and writes one append-only event log. Everything else reads
-that log. Four layers, one repo:
+Your desktop knows things it never tells you: which service failed, which window has
+focus, what the battery is doing, what the last notification said. yore watches it on
+three clock tiers and writes one event log. Everything else reads that log. Four
+layers, one repo:
 
-| Layer | Piece | Role |
-|---|---|---|
-| senses | `yore-watch.py`, `yore`, `yore-menu.sh`, `yore-dash.py`, `yore-log-tui/` | Tiered poller, event log, query CLI, dashboard, TUI |
-| voice | `overseer/` | The herald: announces when an agent session finishes, speaks a short summary |
-| speech | `say/` | Local TTS (Kokoro-82M int8), ducks music, plays, exits |
-| hands | `cctask` | Persists a headless Command Code session per project and runs one task |
+| Layer | Directory | Commands | Role |
+|---|---|---|---|
+| senses | root | `yore-watch`, `yore`, `yore-menu`, `yore-dash`, `yore-tui` | tiered poller, event log, query CLI, dashboard, TUI |
+| voice | `voice/` | `yore-voice`, `yore-voice-preview` | announces when an agent session finishes, speaks a short summary |
+| speech | `speech/` | `yore-say` | local TTS (Kokoro-82M int8), ducks music, plays, exits |
+| hands | `hands/` | `yore-hands` | one headless Command Code session per project, runs one task |
 
 The observer has no resident model, so it costs nothing when idle and never
-hallucinates your system state. The voice layer calls a model only when a session
-finishes, and only sends the final assistant message out.
+hallucinates system state. The voice layer calls a model only when a session finishes,
+and sends only the final assistant message.
 
-## What it watches
+## Install
+
+yore is not a package you `pip install`. It is a set of scripts wired onto a system.
+The install used here is Home Manager: each command is a symlink from `~/bin` into this
+checkout, and two are systemd user services.
+
+```
+~/bin/yore            -> <repo>/yore
+~/bin/yore-watch      -> <repo>/yore-watch.py      (service: yore-watch)
+~/bin/yore-voice      -> <repo>/voice/yore-voice   (service: yore-voice)
+~/bin/yore-voice-preview -> <repo>/voice/yore-voice-preview
+~/bin/yore-say        -> <repo>/speech/yore-say
+~/bin/yore-hands      -> <repo>/hands/yore-hands
+... and yore-menu, yore-dash, yore-status-preview, yore-dash-open, yore-tui
+```
+
+Symlinking into a live checkout (rather than copying) means edits apply on the next run
+without a rebuild. Declare the symlinks and services in your Home Manager config, then
+`home-manager switch`. The out-of-store symlink form keeps the repo editable in place.
+
+## Use it
+
+```bash
+yore status                  # recent events, one line each
+yore tail 40                 # raw event tail
+yore ask "system status"     # answer a question from the log
+yore log "a note"            # append a manual event
+
+yore-watch                   # run the poller in the foreground
+yore-menu                    # wofi menu: status, events, viewer, ask, mic
+yore-dash-open               # open the dashboard on localhost
+
+yore-voice status            # what is pending a summary
+yore-say "status update"     # speak
+yore-hands --new "create a rust CLI that prints hello"   # headless task
+```
+
+## What the watcher records
 
 | Tier | Every | Signals |
 |---|---|---|
@@ -31,90 +68,65 @@ finishes, and only sends the final assistant message out.
 | medium | 15 s | failed systemd units, Sunshine, Syncthing, network, battery |
 | slow | 60 s | process top, window list, Brave window count |
 
-Routine volume and brightness changes are excluded from history, so the log stays
-about events that matter.
-
-## Pieces
-
-```
-yore-watch.py        tiered poller, runs as the yore-watch user service, appends JSONL
-yore                 CLI: ask, log, tail, status
-yore-menu.sh         wofi menu (status, recent events, viewer, ask, mic toggle)
-yore-dash.py         small local web dashboard over the same log
-yore-log-tui/        textual log viewer (nix develop, python main.py)
-
-overseer/            the herald: Stop hook -> daemon -> summarize -> say
-say/                 local TTS: load, synthesize, play, exit
-cctask               headless Command Code runner, one session per project dir
-```
-
-The event log is `~/.local/share/yore/events.jsonl`, one JSON record per line:
+Routine volume and brightness changes are excluded, so the log stays about events that
+matter. The log is `~/.local/share/yore/events.jsonl`, one JSON record per line:
 `{ts, source, type, summary, details, meta}`.
 
-## Use it
+## The four layers
 
-```bash
-./yore status
-./yore ask "system status"
-./yore tail 40
-./yore log
-python3 yore-watch.py        # run the poller in the foreground
+### senses (root)
 
-./overseer status            # herald: what is pending
-say "status update"          # local speech
-cctask --new "create a rust CLI that prints hello"   # headless task, fresh session
+```
+yore-watch.py        tiered poller; the yore-watch user service appends JSONL
+yore                 CLI: ask, log, tail, status
+yore-menu.sh         wofi menu
+yore-dash.py         small local web dashboard over the same log
+yore-tui             textual log viewer (yore-log-tui/)
+yore_watch_helper.py the shared append used by the CLI and the voice layer
 ```
 
-### The herald (voice)
+### voice (`voice/`)
 
-A turn ends, the `Stop` hook appends a line to the inbox, and in `confirm` mode the
-daemon queues a spoken announcement. In `auto` mode it speaks a short brief
-immediately. You reply by voice or by clicking the Waybar module. The final assistant
-message goes to a model and comes back as 2-4 spoken sentences: what was done and what
-to do next. Every event mirrors into the yore log.
+A turn ends, the Command Code `Stop` hook appends one line to an inbox, and the daemon
+queues a spoken announcement. In `auto` mode it speaks a short brief immediately; in
+`confirm` mode it asks first. You answer by voice or by clicking the Waybar module. The
+final assistant message goes to a model and returns as 2 to 4 spoken sentences: what
+was done and what to do next. Every event mirrors into the yore log.
 
-Commands: `overseer daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu`.
-State in `~/.local/share/overseer/`. See `overseer/README.md`.
+Commands: `yore-voice daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu`.
+State lives in `~/.local/share/yore/voice/`. See `voice/README.md`.
 
-### say (speech)
+### speech (`speech/`)
 
 ```bash
-say hello world
-echo "status update" | say
-say -v af_sarah -s 1.1 "faster, different voice"
-say -o out.wav "save instead of playing"
+yore-say hello world
+echo "status update" | yore-say
+yore-say -v af_sarah -s 1.1 "faster, different voice"
+yore-say -o out.wav "save instead of playing"
 ```
 
 Kokoro-82M int8, `af_heart` voice, no daemon: loads, synthesizes, plays, exits. It
-ducks `playerctl` playback first so speech is audible. Model in
-`~/.local/share/kokoro/`. See `say/README.md`.
+ducks `playerctl` playback first so speech is audible. Model in `~/.local/share/kokoro/`.
+See `speech/README.md`.
 
-### cctask (hands)
+### hands (`hands/`)
 
 ```bash
-cctask --new "create a rust CLI that prints hello"   # fresh session
-cctask "add a --name flag"                           # resumes it (context kept)
-cctask --dir ~/dev/other "fix the failing test"      # target another dir
+yore-hands --new "create a rust CLI that prints hello"   # fresh session
+yore-hands "add a --name flag"                           # resumes it (context kept)
+yore-hands --dir ~/dev/other "fix the failing test"      # target another dir
 ```
 
-Persists one session id per project in `~/.local/share/cctask/<slug>.session`. Runs
-`cmd -p --yolo --output-format json --verbose` and prints the final text. Exit codes
-are Command Code's (0 ok, 5 rate-limited, 8 max-turns, 10 credits). It is what a
-remote or voice agent calls to start a headless build.
+Persists one session id per project in `~/.local/share/yore/hands/<slug>.session`. Runs
+`cmd -p --yolo --output-format json --verbose` and prints the final text. Exit codes are
+Command Code's (0 ok, 5 rate-limited, 8 max-turns, 10 credits). It is what a remote or
+voice agent calls to start a headless build.
 
 ## Privacy
 
 The observer stays entirely local. Only the final assistant message of a finished
-session leaves the machine, and only when a summary is asked for; transcripts, events,
-and state stay on disk. API keys live outside the repo in `~/.config/overseer/`.
-
-## Related work
-
-Event-log-driven desktop automation with a tiered poller is a common pattern, and so
-are local TTS wrappers. The contribution here is the wiring: one append-only stream
-that several independent consumers read (a voice layer, a dashboard, a TUI), so the
-watcher and its consumers never couple directly. The voice layer is built to become
-the observer's inference layer later, same log, same voice.
+session leaves the machine, and only when a summary is asked for. Transcripts, events,
+and state stay on disk. API keys live outside the repo in `~/.config/yore/`.
 
 ## Scope
 
@@ -122,3 +134,11 @@ Linux with systemd, Waybar, Hyprland, and wofi, the environment it was built in.
 poller degrades gracefully when a source is absent: a missing tool yields an empty
 reading, not a crash. The voice and speech layers are optional; the observer runs
 without them.
+
+## Related work
+
+Event-log-driven desktop automation with a tiered poller is a common pattern, and so are
+local TTS wrappers. The contribution here is the wiring: one append-only stream that
+several independent consumers read (a voice layer, a dashboard, a TUI), so the watcher
+and its consumers never couple directly. The voice layer is built to become the
+observer's inference layer, same log, same voice.
