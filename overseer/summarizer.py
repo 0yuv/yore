@@ -9,6 +9,9 @@ HOME = Path.home()
 DIR = Path(os.path.realpath(__file__)).parent
 CONFIG_F = DIR / "config.json"
 KEY_F = HOME / ".config/overseer/openrouter.key"
+# A second home for the key: the Hermes gateway env file, so one key serves both
+# the voice layer and the agent without duplication.
+HERMES_ENV = HOME / ".config/hermes/env"
 ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 DEFAULT_MODEL = "google/gemma-4-31b-it:free"
 MAX_INPUT_CHARS = 8000
@@ -37,10 +40,19 @@ def _api_key():
     env = os.environ.get("OPENROUTER_API_KEY")
     if env:
         return env.strip()
-    try:
-        return KEY_F.read_text().strip()
-    except OSError:
-        return ""
+    for f in (KEY_F, HERMES_ENV):
+        try:
+            for line in f.read_text().splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("OPENROUTER_API_KEY="):
+                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+                if f == KEY_F:
+                    return line  # the dedicated file is the bare key
+        except OSError:
+            continue
+    return ""
 
 
 def summarize(text, project=""):
