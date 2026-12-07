@@ -35,7 +35,7 @@ def cmd_menu():
         opts.append(f"dismiss latest ({latest.get('project', '?')})")
     opts.append("status")
     opts.append("read last summary")
-    opts.append("unmute" if state.get("muted") else "mute")
+    opts.append("let alerts speak" if state.get("muted") else "silence alerts")
     try:
         res = subprocess.run(
             ["wofi", "--dmenu", "-p", "voice"],
@@ -55,10 +55,8 @@ def cmd_menu():
         subprocess.run(["foot", "-e", "bash", "-c", f"{me} status; read -n1"], check=False)
     elif choice == "read last summary":
         od.send_ctl({"action": "voice", "text": "say that again"})
-    elif choice == "mute":
-        od.send_ctl({"action": "mute"})
-    elif choice == "unmute":
-        od.send_ctl({"action": "unmute"})
+    elif choice in ("silence alerts", "let alerts speak"):
+        od.send_ctl({"action": "toggle_mute"})
 
 
 def main():
@@ -82,6 +80,8 @@ def main():
         od.send_ctl({"action": "mute"})
     elif cmd == "unmute":
         od.send_ctl({"action": "unmute"})
+    elif cmd == "toggle":
+        od.send_ctl({"action": "toggle_mute"})
     elif cmd == "voice":
         text = " ".join(args).strip()
         if text:
