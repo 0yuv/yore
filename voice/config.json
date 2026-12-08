@@ -1,5 +1,7 @@
 {
   "openrouter_model": "google/gemma-4-31b-it:free",
   "announce": true,
-  "mode": "auto"
+  "mode": "auto",
+  "brief_morning": true,
+  "brief_hourly": false
 }

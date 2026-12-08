@@ -226,7 +226,7 @@ class Speaker:
                 queued = [i for i in self.items if i[0] == "announce"]
                 if len(queued) >= 2:
                     self.items = [i for i in self.items if i[0] != "announce"]
-                    text = f"Several command code sessions finished. {text}"
+                    text = f"Several agent sessions finished. {text}"
             self.items.append((kind, text, force))
             self.cv.notify()
 
@@ -275,7 +275,7 @@ def bar_payload(state):
     if muted:
         tip.append("voice muted")
     if not tip:
-        tip.append("no command code activity")
+        tip.append("no agent activity")
     tip.append("right-click: toggle alerts")
     return {"text": text, "tooltip": "\n".join(tip), "class": cls}
 
@@ -301,13 +301,13 @@ def status_text(state):
     if working:
         names = sorted({s.get("project", "?") for s in working})
         n = len(working)
-        bits.append(f"{n} command code session{'s' if n != 1 else ''} working in {', '.join(names)}")
+        bits.append(f"{n} agent session{'s' if n != 1 else ''} working in {', '.join(names)}")
     if pending:
         names = sorted({p.get("project", "?") for p in pending})
         n = len(pending)
         bits.append(f"{n} response{'s' if n != 1 else ''} finished and waiting for a summary: {', '.join(names)}")
     if not bits:
-        bits.append("No command code activity right now")
+        bits.append("No agent activity right now")
     if state.get("muted"):
         bits.append("voice is muted")
     return ". ".join(bits).strip() + "."
@@ -464,13 +464,13 @@ def handle_event(state, speaker, ev):
     sessions = state.setdefault("sessions", {})
     if name == "session_start":
         sessions[sid] = {"project": project, "cwd": cwd, "active": False, "last_ts": ev.get("ts")}
-        emit_yore("session", f"command code session in {project}", {"session_id": sid})
+        emit_yore("session", f"{ev.get('runtime', 'agent')} session in {project}", {"session_id": sid, "runtime": ev.get("runtime", "agent")})
     elif name == "tool_use":
         s = sessions.setdefault(sid, {"project": project, "cwd": cwd, "active": False})
         if not s.get("active"):
             s["active"] = True
             s["last_ts"] = ev.get("ts")
-            emit_yore("working", f"command code working in {project}", {"session_id": sid})
+            emit_yore("working", f"{ev.get('runtime', 'agent')} working in {project}", {"session_id": sid, "runtime": ev.get("runtime", "agent")})
     elif name == "turn_end":
         s = sessions.setdefault(sid, {"project": project, "cwd": cwd, "active": False})
         s["active"] = False
@@ -494,7 +494,7 @@ def handle_event(state, speaker, ev):
         }
         state.setdefault("pending", []).append(rec)
         state["pending"] = state["pending"][-20:]
-        emit_yore("turn_end", f"command code finished in {project}", {"session_id": sid, "pending": len(state["pending"])})
+        emit_yore("turn_end", f"{ev.get('runtime', 'agent')} finished in {project}", {"session_id": sid, "pending": len(state["pending"]), "runtime": ev.get("runtime", "agent")})
         if text and announce_enabled():
             if summarize_mode() == "auto":
                 # Speak the brief immediately. While muted, keep it pending
@@ -502,10 +502,12 @@ def handle_event(state, speaker, ev):
                 if not state.get("muted"):
                     do_summarize(state, speaker, rec["id"], announce_lead=False)
             else:
-                speaker.put("announce", f"Command code finished in {project}. Want a summary?")
+                speaker.put("announce", f"{project} finished. Want a summary?")
 
 
-def cmd_hook():
+def cmd_hook(runtime="agent"):
+    """Hook adapter. Any agent runtime pipes its event JSON here; the runtime
+    name labels the session so the daemon stays generic."""
     raw = ""
     try:
         raw = sys.stdin.read()
@@ -523,12 +525,65 @@ def cmd_hook():
         "session_id": payload.get("session_id", ""),
         "transcript_path": payload.get("transcript_path", ""),
         "cwd": cwd,
+        "runtime": runtime,
         "project": os.path.basename(cwd.rstrip("/")) or "?",
     }
     try:
         append_locked(INBOX, rec)
     except Exception:
         pass
+
+
+def compose_brief():
+    """Rule-based status from the event log, shared by the periodic brief."""
+    evs = []
+    log = HOME / ".local/share/yore/events.jsonl"
+    try:
+        with open(log) as f:
+            for line in f.readlines()[-400:]:
+                try:
+                    evs.append(json.loads(line))
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+
+    def latest(src, typ=None):
+        for e in reversed(evs):
+            if e.get("source") == src and (typ is None or e.get("type") == typ):
+                return e
+        return None
+
+    parts = []
+    b = latest("battery")
+    if b:
+        parts.append(str(b.get("summary", "")).replace("Battery ", "battery "))
+    n = latest("network", "wifi")
+    if n:
+        parts.append("wifi " + ("up" if (n.get("details") or {}).get("connected") else "down"))
+    f = latest("hyprland", "focus")
+    if f and (f.get("details") or {}).get("class"):
+        parts.append("focused on " + str(f["details"]["class"])[:24])
+    if any(e.get("type") == "failed" for e in evs):
+        parts.append("a failed service needs a look")
+    return ("Right now: " + ", ".join(parts) + ".") if parts else "Quiet right now."
+
+
+def brief_due(state, cfg):
+    """Morning brief on first turn after a date change; hourly if enabled."""
+    import datetime
+    now = datetime.datetime.now()
+    kind = None
+    if cfg.get("brief_morning", True):
+        if state.get("last_brief_day") != now.date().isoformat():
+            kind = "morning"
+            state["last_brief_day"] = now.date().isoformat()
+    if cfg.get("brief_hourly", False):
+        last = state.get("last_brief_hour", 0)
+        if now.timestamp() - last >= 3600:
+            kind = kind or "hourly"
+            state["last_brief_hour"] = now.timestamp()
+    return kind
 
 
 def run_daemon():
@@ -566,6 +621,11 @@ def run_daemon():
         if changed or cur_state != last_state:
             atomic_write_json(STATE_F, state)
             last_state = cur_state
+        cfg = load_json(CONFIG_F, {})
+        kind = brief_due(state, cfg if isinstance(cfg, dict) else {})
+        if kind and not state.get("muted"):
+            changed = True
+            speaker.put("line", compose_brief(), force=False)
         payload = bar_payload(state)
         cur_bar = json.dumps(payload, sort_keys=True)
         if cur_bar != last_bar:

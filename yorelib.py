@@ -117,6 +117,35 @@ def config() -> dict:
     return cfg if isinstance(cfg, dict) else {}
 
 
+def brief(events=None) -> str:
+    """Rule-based status line from the recent event window. No model, no key."""
+    evs = events if events is not None else read_events(tail=400)
+
+    def latest(source, type_=None):
+        for e in reversed(evs):
+            if e.get("source") == source and (type_ is None or e.get("type") == type_):
+                return e
+        return None
+
+    parts = []
+    bat = latest("battery")
+    if bat:
+        parts.append(str(bat.get("summary", "")).replace("Battery ", "battery "))
+    pwr = latest("power")
+    if pwr and "battery" in str(pwr.get("summary", "")).lower():
+        parts.append("on battery")
+    net = latest("network", "wifi")
+    if net:
+        parts.append("wifi " + ("up" if (net.get("details") or {}).get("connected") else "down"))
+    focus = latest("hyprland", "focus")
+    if focus and (focus.get("details") or {}).get("class"):
+        parts.append("focused on " + str(focus["details"]["class"])[:24])
+    fails = [e for e in evs if e.get("type") == "failed"]
+    if fails:
+        parts.append("a failed service needs a look")
+    return ("Right now: " + ", ".join(parts) + ".") if parts else "Nothing notable in the recent record."
+
+
 def alerts_on() -> bool:
     """Alerts are on when not muted and announce is enabled."""
     return (not voice_state().get("muted")) and bool(config().get("announce", True))

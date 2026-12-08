@@ -117,6 +117,53 @@ def hour_ago():
     return (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1)).isoformat()
 
 
+def _latest(evs, source, type_=None):
+    for e in reversed(evs):
+        if e.get("source") == source and (type_ is None or e.get("type") == type_):
+            return e
+    return None
+
+
+def cmd_brief():
+    """Compose a short plain-language status from the recent event window.
+
+    Rule-based: no model, no key. This is the "what's going on" report.
+    Returns the text so callers (speak, TUI) can reuse it.
+    """
+    evs = events(400)
+    parts = []
+
+    bat = _latest(evs, "battery")
+    if bat:
+        parts.append(bat["summary"].replace("Battery ", "").replace("Battery", "battery"))
+    pwr = _latest(evs, "power")
+    if pwr and "battery" in pwr["summary"].lower():
+        parts.append("on battery")
+
+    net = _latest(evs, "network", "wifi")
+    if net:
+        parts.append("wifi " + ("up" if net.get("details", {}).get("connected") else "down"))
+
+    focus = _latest(evs, "hyprland", "focus")
+    if focus and focus.get("details", {}).get("class"):
+        parts.append("focused on " + str(focus["details"]["class"])[:24])
+
+    git = [e for e in evs if e.get("source") == "git" and e.get("type") == "commit"
+           and e.get("ts", "") > hour_ago()]
+    if git:
+        parts.append(f"{len(git)} new commit{'s' if len(git) != 1 else ''} in the last hour")
+
+    fails = [e for e in evs if e.get("type") == "failed"]
+    if fails:
+        parts.append("a failed service needs a look")
+
+    agent = _latest(evs, "voice", "turn_end")
+    if agent and agent.get("ts", "") > hour_ago():
+        parts.append("an agent session finished recently")
+
+    return ("Right now: " + ", ".join(parts) + ".") if parts else "Nothing notable in the recent record."
+
+
 def cmd_tui():
     here = os.path.dirname(os.path.realpath(__file__))
     app = os.path.join(here, "yore-tui.py")
@@ -125,11 +172,22 @@ def cmd_tui():
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: yore <tui|ask|log|logging|tail|status> [...]")
+        print("usage: yore <tui|brief|ask|log|logging|tail|status> [...]")
         sys.exit(1)
     c = sys.argv[1]
     if c == "tui":
         cmd_tui()
+    elif c == "brief":
+        text = cmd_brief()
+        if "--speak" in sys.argv[2:]:
+            import shutil
+            say = shutil.which("yore-say") or os.path.expanduser("~/bin/yore-say")
+            try:
+                subprocess.run([say, text], check=False, timeout=180)
+            except Exception:
+                print(text)
+        else:
+            print(text)
     elif c == "ask":
         cmd_ask(" ".join(sys.argv[2:]))
     elif c == "log":

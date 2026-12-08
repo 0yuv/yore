@@ -24,6 +24,10 @@ The observer has no resident model, so it costs nothing when idle and never
 hallucinates system state. The voice layer calls a model only when a session finishes,
 and sends only the final assistant message.
 
+**Why record all of it:** the thesis is in [docs/THESIS.md](docs/THESIS.md). The short
+version: the machine is part of the self, so its data is memory. Track it, store it,
+never rewrite it, locally, with a kill-switch (`yore logging off`).
+
 ## The app
 
 `yore tui` (or `yore-tui`). A full-screen terminal app, six screens, keys `1`-`6`
@@ -72,6 +76,8 @@ yore status                  # recent events, one line each
 yore tail 40                 # raw event tail
 yore ask "system status"     # answer a question from the log
 yore log "a note"            # append a manual event
+yore brief                   # what is going on, in one line (rule-based)
+yore brief --speak           # the same, spoken
 yore logging off             # master switch: stop storing any events
 yore logging clear           # truncate the event log
 yore logging status          # on/off + log size
@@ -89,9 +95,9 @@ yore-hands --new "create a rust CLI that prints hello"   # headless task
 
 | Tier | Every | Signals |
 |---|---|---|
-| fast | 5 s | notifications, music, idle and nightlight, mic state, active window |
-| medium | 15 s | failed systemd units, Sunshine, Syncthing, network, battery |
-| slow | 60 s | process top, window list, Brave window count |
+| fast | 5 s | notifications, music, idle, mic, focus, power source, wifi SSID, bluetooth, display layout, volume/brightness |
+| medium | 15 s | failed units, Sunshine, Syncthing, battery, wifi signal, disk, memory, CPU load, thermal, top CPU, journal errors |
+| slow | 60 s | top memory, window list, git commits and dirty repos across ~/dev, doc edits, backup state, Syncthing uptime |
 
 Routine volume and brightness changes are excluded, so the log stays about events that
 matter. The log is `~/.local/share/yore/events.jsonl`, one JSON record per line:

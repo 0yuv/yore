@@ -33,6 +33,7 @@ def cmd_menu():
         latest = pending[-1]
         opts.append(f"summarize latest ({latest.get('project', '?')})")
         opts.append(f"dismiss latest ({latest.get('project', '?')})")
+    opts.append("what's going on")
     opts.append("status")
     opts.append("read last summary")
     opts.append("let alerts speak" if state.get("muted") else "silence alerts")
@@ -50,6 +51,8 @@ def cmd_menu():
         od.send_ctl({"action": "summarize", "target": "latest"})
     elif choice.startswith("dismiss"):
         od.send_ctl({"action": "dismiss", "target": "latest"})
+    elif choice == "what's going on":
+        subprocess.run(["foot", "-e", "bash", "-c", "yore brief --speak; read -n1"], check=False)
     elif choice == "status":
         me = str(Path(os.path.realpath(__file__)))
         subprocess.run(["foot", "-e", "bash", "-c", f"{me} status; read -n1"], check=False)
@@ -69,7 +72,17 @@ def main():
     if cmd == "daemon":
         od.run_daemon()
     elif cmd == "hook":
-        od.cmd_hook()
+        runtime = "agent"
+        rest = []
+        i = 0
+        while i < len(args):
+            if args[i] == "--runtime" and i + 1 < len(args):
+                runtime = args[i + 1]
+                i += 2
+            else:
+                rest.append(args[i])
+                i += 1
+        od.cmd_hook(runtime)
     elif cmd == "status":
         cmd_status()
     elif cmd == "summarize":

@@ -1,0 +1,5 @@
+{
+  "_comment": "yore senses config. Every probe is on by default; disable any with \"probes\": {\"p_name\": false}. Rollups write daily digests without replacing raw events.",
+  "rollups": true,
+  "probes": {}
+}

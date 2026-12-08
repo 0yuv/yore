@@ -56,7 +56,7 @@ class NowPane(Vertical):
             f"senses {svc['watch']}",
             f"voice {svc['voice']}",
         ]
-        snap = dot.join(fields) + f"\nrecent sources: {top}"
+        snap = dot.join(fields) + f"\n{yorelib.brief()}\nrecent sources: {top}"
         self.query_one("#snapshot", Static).update(snap)
         log = self.query_one("#now-events", RichLog)
         log.clear()

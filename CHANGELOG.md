@@ -5,6 +5,24 @@ All notable changes to yore. Format follows Keep a Changelog; versions use semve
 ## [Unreleased]
 
 ### Added
+- `docs/THESIS.md`: the quantified-self thesis. Track and store every observable data
+  point of the human-machine system, append-only, local-only, with a kill-switch.
+- Expanded senses: 27 probes across three tiers (power source, network, bluetooth,
+  display layout, disk, memory, CPU, thermal, journal errors, git activity across
+  `~/dev`, doc edits, syncthing REST, backup state, and more), each individually
+  gated by `~/.local/share/yore/watch.json`.
+- Daily rollups: additive digests under `~/.local/share/yore/rollups/` that never
+  replace raw events.
+- `yore brief`: a rule-based status line (no model, no key) and `yore brief --speak`.
+  A morning brief fires once per day and an optional hourly brief; both ride the voice
+  queue.
+
+### Changed
+- The voice layer is runtime-agnostic: sessions carry a `runtime` field, the hook takes
+  `--runtime <name>`, and the daemon core names no specific runtime. The Command Code
+  hook passes its own name.
+
+### Added
 - `yore logging on|off|clear|status`: a global kill-switch for event storage. When off,
   a marker file (`~/.local/share/yore/logging-off`) makes both the poller and the voice
   layer drop events silently, across processes and restarts. `clear` truncates the log
