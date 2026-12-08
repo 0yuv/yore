@@ -101,3 +101,16 @@ def test_brief_handles_empty_log(tmp_path, monkeypatch):
     y = _load("yore_cli_mod2", "yore")
     monkeypatch.setattr(y, "LOG", str(tmp_path / "missing.jsonl"))
     assert "Nothing notable" in y.cmd_brief()
+
+
+def test_summarizer_rejects_placeholder_key():
+    """A placeholder key must be treated as absent, not sent to the API."""
+    import importlib.machinery
+    path = ROOT / "voice" / "summarizer.py"
+    loader = importlib.machinery.SourceFileLoader("summ_mod", str(path))
+    spec = importlib.util.spec_from_loader("summ_mod", loader)
+    mod = importlib.util.module_from_spec(spec)
+    loader.exec_module(mod)
+    assert mod._valid("CHANGEME") is False
+    assert mod._valid("") is False
+    assert mod._valid("sk-or-v1-" + "a" * 40) is True

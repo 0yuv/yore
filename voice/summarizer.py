@@ -36,9 +36,14 @@ def _config():
         return {}
 
 
+def _valid(k: str) -> bool:
+    """A real OpenRouter key starts with sk-or- and is long. Placeholders are absent."""
+    return bool(k) and k.startswith("sk-or-") and len(k) > 20 and "CHANGEME" not in k
+
+
 def _api_key():
     env = os.environ.get("OPENROUTER_API_KEY")
-    if env:
+    if _valid(env or ""):
         return env.strip()
     for f in (KEY_F, HERMES_ENV):
         try:
@@ -47,9 +52,11 @@ def _api_key():
                 if not line or line.startswith("#"):
                     continue
                 if line.startswith("OPENROUTER_API_KEY="):
-                    return line.split("=", 1)[1].strip().strip('"').strip("'")
+                    k = line.split("=", 1)[1].strip().strip('"').strip("'")
+                    return k if _valid(k) else ""
                 if f == KEY_F:
-                    return line  # the dedicated file is the bare key
+                    k = line  # the dedicated file is the bare key
+                    return k if _valid(k) else ""
         except OSError:
             continue
     return ""
