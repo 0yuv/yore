@@ -1,6 +1,6 @@
 # yore
 
-A local stack for a Linux desktop, with one interface for all of it. It senses what the
+A local stack for a Linux or macOS desktop, with one interface for all of it. It senses what the
 machine is doing, keeps an append-only record, speaks, and can drive a coding agent
 headlessly. `yore tui` opens the app: six screens over everything, keyboard-first. No
 cloud in the loop, no daemon holding a model in memory when idle.
@@ -47,27 +47,37 @@ It is built on Textual, so it runs anywhere a terminal runs and screenshots itse
 
 ## Install
 
-yore is not a package you `pip install`. It is a set of scripts wired onto a system.
-The install used here is Home Manager: each command is a symlink from `~/bin` into this
-checkout, and two are systemd user services.
+yore is a set of small commands wired onto a system, not a library. It runs on any
+Linux or macOS with Python 3.11+; the observer is plain Python with no dependencies,
+the TUI needs Textual.
 
+**Any system (the general path):**
+
+```sh
+git clone https://github.com/0yuv/yore && cd yore
+pip install textual          # only the TUI needs this
+make install                 # symlinks every command into ~/bin
+make run                     # launch the TUI
 ```
-~/bin/yore            -> <repo>/yore
-~/bin/yore-watch      -> <repo>/yore-watch.py      (service: yore-watch)
-~/bin/yore-voice      -> <repo>/voice/yore-voice   (service: yore-voice)
-~/bin/yore-voice-preview -> <repo>/voice/yore-voice-preview
-~/bin/yore-say        -> <repo>/speech/yore-say
-~/bin/yore-hands      -> <repo>/hands/yore-hands
-... and yore-menu, yore-dash, yore-status-preview, yore-dash-open, yore-tui
+
+`make install` puts `yore`, `yore-tui`, `yore-voice`, `yore-say`, `yore-hands` and the
+rest on your `PATH`. The observer (`yore-watch`) and the voice daemon (`yore-voice
+daemon`) are long-running; run them under whatever supervisor your system uses.
+
+**NixOS / Nix (one option, and how the author runs it):**
+
+```sh
+nix develop                  # toolchain shell with Textual + pytest
+nix run                      # launch the TUI straight from the flake
 ```
 
-Symlinking into a live checkout (rather than copying) means edits apply on the next run
-without a rebuild. Declare the symlinks and services in your Home Manager config, then
-`home-manager switch`. The out-of-store symlink form keeps the repo editable in place.
+With Home Manager, declare the commands as out-of-store symlinks into this checkout and
+the two daemons as user services; edits then apply on the next run without a rebuild.
 
-Without Home Manager: `make install` symlinks everything into `~/bin` on any Linux. The
-TUI needs Python 3.11+ with Textual: `nix develop` (or `pip install textual`) then
-`make run`. `nix run` also launches it from the flake.
+**Linux vs macOS.** The observer, CLI, TUI, speech and hands are cross-platform Python.
+Only the desktop-integration pieces are Linux-specific: the systemd user units shown
+here, Waybar modules, and hyprland/hyprpaper hooks. On macOS those become launchd
+agents and menubar/GUI equivalents; everything else is unchanged.
 
 ## Use it
 
