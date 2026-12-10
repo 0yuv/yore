@@ -23,9 +23,17 @@ from textual.widgets import (  # noqa: E402
 )
 
 import yorelib  # noqa: E402
+from rich.markup import escape  # noqa: E402
 
 ACCENT = "#8ab4f8"
 DIM = "#6f767e"
+
+
+def abbrev(path) -> str:
+    """Show a path relative to the home dir as ~/... for tidy display."""
+    s = str(path)
+    h = str(Path.home())
+    return "~" + s[len(h):] if s.startswith(h) else s
 
 
 def _run(cmd: list[str]) -> str:
@@ -39,7 +47,7 @@ def _run(cmd: list[str]) -> str:
 class NowPane(Vertical):
     def compose(self):
         yield Static("", id="snapshot")
-        yield RichLog(id="now-events", highlight=True, markup=True)
+        yield RichLog(id="now-events", highlight=False, markup=True)
 
     def refresh_now(self):
         evs = yorelib.read_events(tail=300)
@@ -62,7 +70,8 @@ class NowPane(Vertical):
         log.clear()
         for e in evs[-40:]:
             ts = str(e.get("ts", ""))[5:19].replace("T", " ")
-            log.write(f"[{DIM}]{ts}[/]  [b]{e.get('source','?'):<11}[/]  {e.get('summary','')}")
+            src = escape(str(e.get('source','?')))
+            log.write(f"[{DIM}]{ts}[/]  [b]{src:<12} [/]{escape(str(e.get('summary','')))}")
 
 
 class VoicePane(Vertical):
@@ -70,14 +79,14 @@ class VoicePane(Vertical):
         yield Static("", id="voice-head")
         yield DataTable(id="pending")
         yield Static(f"[b]Recent summaries[/]", classes="section")
-        yield RichLog(id="history", highlight=True, markup=True)
+        yield RichLog(id="history", highlight=False, markup=True)
 
     def refresh_voice(self):
         st = yorelib.voice_state()
         head = (
             f"alerts {'on' if yorelib.alerts_on() else 'off'}"
             f"  \u00b7  mode {yorelib.config().get('mode', 'confirm')}"
-            f"  \u00b7  muted {st.get('muted')}"
+            f"  \u00b7  {'muted' if st.get('muted') else 'speaking'}"
         )
         self.query_one("#voice-head", Static).update(head)
         table = self.query_one("#pending", DataTable)
@@ -93,8 +102,8 @@ class VoicePane(Vertical):
         hist = self.query_one("#history", RichLog)
         hist.clear()
         for rec in yorelib.summary_history(limit=15):
-            hist.write(f"[{DIM}]{str(rec.get('ts',''))[5:16]}[/]  [b]{rec.get('project','?'):<12}[/]  "
-                       f"{str(rec.get('summary',''))[:100]}")
+            hist.write(f"[{DIM}]{str(rec.get('ts',''))[5:16].replace('T',' ')}[/]  [b]{escape(str(rec.get('project','?'))):<12}[/]  "
+                       f"{escape(str(rec.get('summary',''))[:100])}")
 
 
 class LogPane(Vertical):
@@ -173,7 +182,7 @@ class ServicesPane(Vertical):
             "changes are applied live; nothing leaves the machine",
             classes="section",
         )
-        yield RichLog(id="svc-log", highlight=True, markup=True)
+        yield RichLog(id="svc-log", highlight=False, markup=True)
 
     def refresh_services(self):
         svc = yorelib.service_status()
@@ -181,7 +190,7 @@ class ServicesPane(Vertical):
             f"senses  [{ACCENT}]{svc['watch']}[/]\n"
             f"voice   [{ACCENT}]{svc['voice']}[/]\n"
             f"alerts  {'on' if yorelib.alerts_on() else 'off'}\n"
-            f"data    {yorelib.DATA_DIR}"
+            f"data    {abbrev(yorelib.DATA_DIR)}"
         )
 
     def _log(self, msg):
@@ -206,7 +215,7 @@ class ServicesPane(Vertical):
 class SettingsPane(Vertical):
     def compose(self):
         yield Static("", id="settings-body")
-        yield RichLog(id="settings-log", highlight=True, markup=True)
+        yield RichLog(id="settings-log", highlight=False, markup=True)
 
     def refresh_settings(self):
         cfg = yorelib.config()
@@ -215,8 +224,8 @@ class SettingsPane(Vertical):
             f"[b]mode[/]        {cfg.get('mode', 'confirm')}",
             f"[b]announce[/]    {cfg.get('announce', True)}",
             f"[b]model[/]       {cfg.get('openrouter_model', '(default)')}",
-            f"[b]data dir[/]    {yorelib.DATA_DIR}",
-            f"[b]config[/]      {yorelib.CONFIG_F}",
+            f"[b]data dir[/]    {abbrev(yorelib.DATA_DIR)}",
+            f"[b]config[/]      {abbrev(yorelib.CONFIG_F)}",
             "",
             f"[{DIM}]keys: 1-6 screens · q quit · r refresh · ? help[/]",
         ]

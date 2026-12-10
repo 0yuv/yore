@@ -30,6 +30,8 @@ never rewrite it, locally, with a kill-switch (`yore logging off`).
 
 ## The app
 
+![yore TUI, the Now screen](docs/img/01-now.png)
+
 `yore tui` (or `yore-tui`). A full-screen terminal app, six screens, keys `1`-`6`
 switch, `q` quits, `r` refreshes:
 
@@ -41,6 +43,20 @@ switch, `q` quits, `r` refreshes:
 | Hands | start a headless task in a project, recent sessions, resume |
 | Services | toggle the poller, restart the voice layer, toggle alerts |
 | Settings | live config, paths, keybind legend |
+
+### Screens
+
+The log, filtered and searchable:
+
+![yore log screen](docs/img/02-log.png)
+
+The voice queue, with pending summaries and history:
+
+![yore voice screen](docs/img/03-voice.png)
+
+Headless tasks, one session per project:
+
+![yore hands screen](docs/img/04-hands.png)
 
 It is built on Textual, so it runs anywhere a terminal runs and screenshots itself
 (`make run`, then `ctrl+p` for the command palette and screenshot commands).
