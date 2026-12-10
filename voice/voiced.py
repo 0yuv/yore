@@ -260,13 +260,13 @@ def bar_payload(state):
     working = [s for s in sessions.values() if s.get("active")]
     muted = state.get("muted")
     if muted:
-        text, cls = "voice ✕", "muted"
+        text, cls = "yore ✕", "muted"
     elif pending:
-        text, cls = f"voice {len(pending)}✓", "pending"
+        text, cls = f"yore {len(pending)}✓", "pending"
     elif working:
-        text, cls = "voice …", "working"
+        text, cls = "yore …", "working"
     else:
-        text, cls = "voice", "idle"
+        text, cls = "yore", "idle"
     tip = []
     for p in pending[-5:]:
         tip.append(f"pending: {p.get('project', '?')} ({p.get('ts', '')[11:16]})")

@@ -11,8 +11,8 @@ try:
     if not isinstance(payload, dict):
         raise ValueError
 except (OSError, ValueError):
-    payload = {"text": "voice", "tooltip": "yore voice daemon not running", "class": "idle"}
+    payload = {"text": "yore", "tooltip": "yore voice daemon not running", "class": "idle"}
 
 if not payload.get("text"):
-    payload["text"] = "voice"
+    payload["text"] = "yore"
 print(json.dumps(payload))
