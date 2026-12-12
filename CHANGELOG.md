@@ -4,6 +4,8 @@ All notable changes to yore. Format follows Keep a Changelog; versions use semve
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-12
+
 ### Added
 - `docs/THESIS.md`: the quantified-self thesis. Track and store every observable data
   point of the human-machine system, append-only, local-only, with a kill-switch.
