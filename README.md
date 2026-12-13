@@ -166,6 +166,16 @@ Kokoro-82M int8, `af_heart` voice, no daemon: loads, synthesizes, plays, exits. 
 ducks `playerctl` playback first so speech is audible. Model in `~/.local/share/kokoro/`.
 See `speech/README.md`.
 
+### hearing (`ai-mic`, outside this repo)
+
+The microphone side belongs to the desktop config
+(`~/.config/home-manager/scripts/ai-mic.sh`), not to yore. What yore reads from it:
+while recording, ai-mic rewrites `~/.cache/ai-mic-live.txt` every ~2.5 s with the
+running transcript, and `yore-dash` shows it as a `transcript` row in the now table for
+as long as the file has text. That text is a preview only, never logged: the final
+whole-recording transcript is what ai-mic sends to the current mode and appends to
+`~/.local/share/yore/ai-mic.jsonl`. Voice *out* lives here; voice *in* lives there.
+
 ### hands (`hands/`)
 
 ```bash

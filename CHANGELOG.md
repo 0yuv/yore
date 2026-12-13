@@ -4,6 +4,13 @@ All notable changes to yore. Format follows Keep a Changelog; versions use semve
 
 ## [Unreleased]
 
+### Added
+- `yore-dash` shows live speech-to-text partials: while `ai-mic` is recording it rewrites
+  `~/.cache/ai-mic-live.txt` and the now table gains a `transcript` row with the newest
+  words. Preview only — nothing is logged from it, and the row goes away when ai-mic
+  clears the file on start/stop. The final whole-recording transcript is still the only
+  text that reaches the mode route and `~/.local/share/yore/ai-mic.jsonl`.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

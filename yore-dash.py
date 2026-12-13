@@ -63,6 +63,14 @@ def read_json(path):
         return {}
 
 
+def read_text(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def load_events(n=200):
     try:
         with open(LOG) as f:
@@ -80,6 +88,7 @@ def load_events(n=200):
 
 def snapshot():
     mic = read_json(os.path.expanduser("~/.cache/ai-mic-state.json"))
+    live = read_text(os.path.expanduser("~/.cache/ai-mic-live.txt"))
     notif = read_json(os.path.expanduser("~/.cache/notif-state.json"))
     bat = run("cat", "/sys/class/power_supply/BAT0/capacity")
     charging = run("cat", "/sys/class/power_supply/BAT0/status")
@@ -95,7 +104,7 @@ def snapshot():
     failed = run("systemctl", "--user", "list-units", "--failed",
                  "--no-legend")
     return {
-        "mic": mic, "notif": notif, "bat": bat,
+        "mic": mic, "live": live, "notif": notif, "bat": bat,
         "charging": charging.strip(), "music_st": music_st,
         "music_meta": music_meta[:80], "wintitle": wintitle,
         "net": net.splitlines()[0] if net else "",
@@ -155,6 +164,11 @@ def render(source_filter=""):
         ("clock", local_now()),
         ("mic", f"{mic.get('mode', '?')} · rec={mic.get('recording')} · "
                 f"always_on={mic.get('always_on')}"),
+    ]
+    # Live STT partials, only while ai-mic is publishing them.
+    if snap["live"]:
+        rows.append(("transcript", snap["live"][-160:]))
+    rows += [
         ("notifications", f"{notif.get('count', 0)} · "
                           f"{notif.get('latest', '')[:60]} · "
                           f"dnd={notif.get('dnd')}"),
