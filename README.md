@@ -125,9 +125,9 @@ yore-hands --new "create a rust CLI that prints hello"   # headless task
 | medium | 15 s | failed units, Sunshine, Syncthing, battery, wifi signal, disk, memory, CPU load, thermal, top CPU, journal errors |
 | slow | 60 s | top memory, window list, git commits and dirty repos across ~/dev, doc edits, backup state, Syncthing uptime |
 
-Routine volume and brightness changes are excluded, so the log stays about events that
-matter. The log is `~/.local/share/yore/events.jsonl`, one JSON record per line:
-`{ts, source, type, summary, details, meta}`.
+Volume and brightness changes are recorded as levels, never content, so the log stays
+about events that matter. The log is `~/.local/share/yore/events.jsonl`, one JSON
+record per line: `{ts, source, type, summary, details, meta}`.
 
 ## The four layers
 
@@ -135,7 +135,7 @@ matter. The log is `~/.local/share/yore/events.jsonl`, one JSON record per line:
 
 ```
 yore-watch.py        tiered poller; the yore-watch user service appends JSONL
-yore                 CLI: ask, log, tail, status
+yore                 CLI: tui, brief, ask, log, logging, tail, status
 yore-menu.sh         wofi menu
 yore-dash.py         small local web dashboard over the same log
 yore-tui.py          the TUI app (yore tui). absorbs the old log viewer
@@ -150,7 +150,8 @@ queues a spoken announcement. In `auto` mode it speaks a short brief immediately
 final assistant message goes to a model and returns as 2 to 4 spoken sentences: what
 was done and what to do next. Every event mirrors into the yore log.
 
-Commands: `yore-voice daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu`.
+Commands: `yore-voice daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu`,
+plus `pending-count` and `say`.
 State lives in `~/.local/share/yore/voice/`. See `voice/README.md`.
 
 ### speech (`speech/`)

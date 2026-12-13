@@ -8,7 +8,7 @@ summarizer call you opt into.
 ## Shape of the code
 
 ```
-yore                  CLI: tui, ask, log, tail, status
+yore                  CLI: tui, brief, ask, log, logging, tail, status
 yore-tui.py           the Textual app (six screens)
 yorelib.py            pure, stdlib-only data layer the app and tests use
 yore-watch.py         the poller; the append-only event log producer
