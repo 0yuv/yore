@@ -1,6 +1,7 @@
 import argparse
 import os
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -11,6 +12,15 @@ MODEL = os.path.join(DATA, "kokoro-v1.0.int8.onnx")
 VOICES = os.path.join(DATA, "voices-v1.0.bin")
 
 os.environ.setdefault("OMP_NUM_THREADS", "3")
+
+
+def _exit_on_term(signum, frame):
+    # Raise so the playback finally-block resumes ducked music on SIGTERM (barge-in).
+    raise SystemExit(0)
+
+
+signal.signal(signal.SIGTERM, _exit_on_term)
+signal.signal(signal.SIGINT, _exit_on_term)
 
 import soundfile as sf
 import numpy as np

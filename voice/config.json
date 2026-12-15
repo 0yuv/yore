@@ -3,5 +3,10 @@
   "announce": true,
   "mode": "auto",
   "brief_morning": true,
-  "brief_hourly": false
+  "brief_hourly": false,
+  "chat_enabled": true,
+  "chat_model": "",
+  "base_url": "",
+  "hands_enabled": false,
+  "hands_require_confirm": true
 }

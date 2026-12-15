@@ -104,3 +104,47 @@ def summarize(text, project=""):
     if not content:
         raise RuntimeError("OpenRouter returned an empty summary")
     return content
+
+
+def chat(messages, *, model=None, temperature=0.6, max_tokens=400, timeout=60):
+    """General OpenAI-compatible chat completion for the voice brain.
+
+    Reuses the same key/config as summarize(). `base_url` in config.json points
+    this at any OpenAI-compatible gateway (LiteLLM/Gemini/Groq/Ollama); unset
+    means OpenRouter. `messages` is a list of {role, content}.
+    """
+    key = _api_key()
+    if not key:
+        raise RuntimeError(f"missing OpenRouter key at {KEY_F}")
+    cfg = _config()
+    base = (cfg.get("base_url") or "").strip().rstrip("/")
+    if not base:
+        base = ENDPOINT.rsplit("/chat/completions", 1)[0]
+    url = base + "/chat/completions"
+    model = model or cfg.get("chat_model") or cfg.get("openrouter_model") or DEFAULT_MODEL
+    body = json.dumps({
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+    }).encode()
+    req = urllib.request.Request(
+        url, data=body, method="POST",
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://localhost/yore",
+            "X-Title": "yore",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.load(resp)
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode(errors="replace")[:300]
+        raise RuntimeError(f"OpenRouter HTTP {exc.code}: {detail}") from exc
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError(f"no choices: {json.dumps(data)[:300]}")
+    content = (choices[0].get("message") or {}).get("content") or ""
+    return content.strip()

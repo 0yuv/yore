@@ -215,6 +215,8 @@ class Speaker:
         self.state = state
         self.items = []
         self.cv = threading.Condition()
+        self.proc = None
+        self.pgid = None
         threading.Thread(target=self._run, daemon=True).start()
 
     def put(self, kind, text, force=False):
@@ -230,6 +232,34 @@ class Speaker:
             self.items.append((kind, text, force))
             self.cv.notify()
 
+    def stop(self):
+        """Clear queued speech and interrupt the current utterance (barge-in)."""
+        import signal as _sig
+        with self.cv:
+            self.items.clear()
+            proc, pgid = self.proc, self.pgid
+        if proc is not None and proc.poll() is None:
+            try:
+                if pgid:
+                    os.killpg(pgid, _sig.SIGTERM)
+                else:
+                    proc.terminate()
+            except (ProcessLookupError, PermissionError):
+                try:
+                    proc.terminate()
+                except Exception:
+                    pass
+            try:
+                proc.wait(timeout=3)
+            except Exception:
+                try:
+                    if pgid:
+                        os.killpg(pgid, _sig.SIGKILL)
+                    else:
+                        proc.kill()
+                except Exception:
+                    pass
+
     def _run(self):
         while True:
             with self.cv:
@@ -238,10 +268,27 @@ class Speaker:
                 kind, text, force = self.items.pop(0)
             if not force and self.state.get("muted"):
                 continue
+            proc = None
             try:
-                subprocess.run([say_bin()], input=text, text=True, timeout=180, check=False)
+                proc = subprocess.Popen(
+                    [say_bin()],
+                    stdin=subprocess.PIPE,
+                    text=True,
+                    start_new_session=True,
+                )
+                with self.cv:
+                    self.proc, self.pgid = proc, proc.pid
+                try:
+                    proc.communicate(input=text, timeout=180)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.communicate()
             except Exception:
                 pass
+            finally:
+                with self.cv:
+                    if self.proc is proc:
+                        self.proc, self.pgid = None, None
 
 
 def emit_yore(type_, summary, details=None):
@@ -374,6 +421,72 @@ def do_dismiss(state, speaker, target):
     emit_yore("dismissed", f"dismissed {p.get('project', '?')}", {"session_id": p.get("session_id")})
 
 
+CHAT = STATE_DIR / "chat.jsonl"
+CHAT_SYSTEM = (
+    "You are yore, a quiet spoken voice assistant on the user's Linux desktop. "
+    "Answer in plain spoken English, no markdown, no code blocks, no bullet lists unless asked. "
+    "Be concise: one to three sentences for chat, a little more only when the task needs it. "
+    "A live desktop status snapshot (battery, wifi, focused window, recent failures) is provided as "
+    "context; use it for status questions and say when something is unknown. Never reveal keys or secrets. "
+    "Real system changes go through the confirmed hands/agent path, not voice alone."
+)
+
+
+def _load_chat_messages(limit=10):
+    try:
+        lines = CHAT.read_text().splitlines()[-(limit * 2):]
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        role = rec.get("role")
+        content = (rec.get("content") or "").strip()
+        if role in ("user", "assistant") and content:
+            out.append({"role": role, "content": content})
+    return out[-(limit * 2):]
+
+
+def _append_chat(role, content):
+    content = (content or "").strip()
+    if not content:
+        return
+    append_locked(CHAT, {"ts": now_iso(), "role": role, "content": content})
+    try:
+        lines = CHAT.read_text().splitlines()
+        if len(lines) > 120:
+            CHAT.write_text("\n".join(lines[-100:]) + "\n")
+    except OSError:
+        pass
+
+
+def do_chat(state, speaker, text):
+    text = (text or "").strip()
+    if not text:
+        return
+    _append_chat("user", text)
+    messages = [{"role": "system", "content": CHAT_SYSTEM}]
+    try:
+        messages.append({"role": "system", "content": "Desktop status: " + compose_brief()})
+    except Exception:
+        pass
+    messages.extend(_load_chat_messages())
+    try:
+        import summarizer
+        reply = summarizer.chat(messages)
+    except Exception as exc:
+        print(f"yore-voice: chat failed: {exc}", file=sys.stderr)
+        reply = ("My model key is missing or the provider is unavailable. "
+                 "Add an OpenRouter key to ~/.config/yore/openrouter.key and restart yore-voice.")
+    reply = (reply or "").strip() or "I did not get a reply from the model."
+    _append_chat("assistant", reply)
+    speaker.put("chat", reply)
+    emit_yore("chat", text[:120], {"reply": reply[:200]})
+
+
 def parse_intent(text):
     t = (text or "").lower().strip()
     if not t:
@@ -420,6 +533,9 @@ def load_json_lines(path):
 
 def handle_ctl(state, speaker, a):
     kind = a.get("action")
+    if kind == "stop_speaking":
+        speaker.stop()
+        return
     if kind == "summarize":
         do_summarize(state, speaker, a.get("target"))
     elif kind == "dismiss":
@@ -452,8 +568,7 @@ def handle_ctl(state, speaker, a):
             rec = last_summary()
             speaker.put("summary", rec["summary"] if rec else "I have not read a summary yet.")
         else:
-            heard = (a.get("text") or "").strip()
-            speaker.put("line", f"I heard: {heard}. Say summarize, dismiss, or status.")
+            do_chat(state, speaker, a.get("text", ""))
 
 
 def handle_event(state, speaker, ev):

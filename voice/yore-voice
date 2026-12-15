@@ -64,7 +64,7 @@ def cmd_menu():
 
 def main():
     if len(sys.argv) < 2:
-        print("usage: yore-voice <daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu|pending-count|say> [...]")
+        print("usage: yore-voice <daemon|hook|status|summarize|dismiss|mute|unmute|voice|menu|pending-count|stop|say> [...]")
         sys.exit(1)
     cmd = sys.argv[1]
     args = sys.argv[2:]
@@ -103,6 +103,8 @@ def main():
         cmd_menu()
     elif cmd == "pending-count":
         print(len(od.load_state().get("pending") or []))
+    elif cmd == "stop":
+        od.send_ctl({"action": "stop_speaking"})
     elif cmd == "say":
         od.send_ctl({"action": "voice", "text": " ".join(args)})
     else:
